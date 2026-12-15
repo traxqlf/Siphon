@@ -19,8 +19,9 @@ L'application le cherche dans cet ordre :
    en développement) : aucune configuration supplémentaire n'est nécessaire.
 3. `aria2c` du `PATH` (`brew install aria2`).
 
-Un binaire est déjà présent dans `src-tauri/binaries/` (Homebrew, aria2 1.37.0, arm64) : le projet
-fonctionne donc immédiatement.
+Un binaire statique est déjà présent dans `src-tauri/binaries/` (aria2 1.37.0, arm64, compilé
+depuis la source officielle par `scripts/build-aria2.sh`) : il n'utilise que les bibliothèques de
+macOS, donc le projet fonctionne immédiatement sur n'importe quel Mac.
 
 ### Windows 11
 
@@ -41,16 +42,14 @@ zone de notification rouvre la fenêtre et sert de bouton « Quitter ». Le proc
 ne montre aucune console, et la fermeture de l'app lui demande de s'arrêter proprement
 (`aria2.shutdown`) : la progression est donc mieux conservée que sous macOS.
 
-Pour le remplacer :
+Pour reconstruire ce binaire :
 
 ```bash
-brew install aria2
-cp "$(command -v aria2c)" src-tauri/binaries/aria2c-aarch64-apple-darwin
-chmod +x src-tauri/binaries/aria2c-aarch64-apple-darwin
+scripts/build-aria2.sh          # aria2 1.37.0, architecture du Mac courant
 ```
 
-Pour une distribution, utilisez un build statique d'aria2c : le binaire Homebrew dépend de
-bibliothèques `/opt/homebrew/opt/*` (openssl, libssh2, c-ares, gettext, sqlite).
+Le script télécharge l'archive source officielle, compile sans dépendance Homebrew et copie le
+binaire dans `src-tauri/binaries/`. Voir `THIRD-PARTY.md` pour les options de compilation.
 
 ## Lancer le projet
 

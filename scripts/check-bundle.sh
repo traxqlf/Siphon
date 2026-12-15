@@ -24,9 +24,11 @@ resources() {
   ' "$CONFIG"
 }
 
+APP=""
 if [ $# -ge 1 ]; then
   DIR="${1%/}"
   if [ -d "$DIR/Contents/Resources" ]; then
+    APP="$DIR"
     DIR="$DIR/Contents/Resources" # an installed macOS app
   fi
 elif [ "$(uname -s)" = "Darwin" ]; then
@@ -66,3 +68,12 @@ if [ "$missing" -ne 0 ]; then
   exit 1
 fi
 echo "==> paquet conforme ($count fichiers)"
+
+if [ "$(uname -s)" = "Darwin" ] && [ -n "$APP" ] && command -v codesign >/dev/null 2>&1; then
+  echo "==> signature : $APP"
+  if ! codesign --verify --deep --strict "$APP"; then
+    echo "échec : la signature de l'app n'est pas valide" >&2
+    exit 1
+  fi
+  echo "ok : signature valide"
+fi
