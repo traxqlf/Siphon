@@ -50,3 +50,10 @@ Le workflow importe le certificat, signe `Siphon.exe` et le MSI, puis vérifie l
 
 Le lancement manuel du workflow (`workflow_dispatch`) accepte l'option `unsigned` pour tester la
 construction sans certificat. Le résultat reste dans les artefacts et n'est pas joint à la release.
+
+## Test avec certificat auto-signé
+
+Le lancement manuel accepte aussi l'option `test_signing`. Le workflow génère alors un certificat
+temporaire auto-signé, l'importe, signe le DMG ou le MSI et contrôle la signature. Aucun fichier
+n'est joint à la release. Ce mode ne teste pas la notarisation Apple ni la confiance Gatekeeper,
+qui exigent un vrai certificat Developer ID.
