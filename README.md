@@ -119,3 +119,10 @@ src-tauri/src/
   state.rs               état partagé, settings, persistance de la file
   lib.rs                 assemblage Tauri et arrêt propre
 ```
+
+## Licence
+
+Siphon est distribué sous licence MIT. Voir [`LICENSE`](LICENSE).
+
+Les licences des composants tiers (`aria2c`, UnRAR, bibliothèques Rust) sont décrites dans
+[`THIRD-PARTY.md`](THIRD-PARTY.md) et le dossier `licenses/`.
