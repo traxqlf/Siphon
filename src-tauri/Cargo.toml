@@ -3,6 +3,7 @@ name = "siphon"
 version = "0.1.0"
 description = "Siphon - minimal download manager"
 authors = ["Siphon"]
+license = "MIT"
 edition = "2021"
 rust-version = "1.77"
 
