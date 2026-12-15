@@ -148,8 +148,13 @@ jobs:
       - name: Verify signature and notarization
         if: ${{ github.event_name != 'workflow_dispatch' || (inputs.unsigned != true && inputs.test_signing != true) }}
         run: |
-          APP=$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' -print -quit)
           DMG=$(find src-tauri/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -print -quit)
+          [ -n "$DMG" ]
+          MNT=$(mktemp -d "$RUNNER_TEMP/dmg-mount.XXXXXX")
+          trap 'hdiutil detach "$MNT" >/dev/null || true' EXIT
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
+          APP=$(find "$MNT" -maxdepth 1 -name '*.app' -print -quit)
+          [ -n "$APP" ]
           codesign --verify --deep --strict "$APP"
           spctl --assess --type execute --verbose=4 "$APP"
           xcrun stapler validate "$APP"
@@ -159,20 +164,18 @@ jobs:
       - name: Test - verify self-signed signature
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.test_signing == true }}
         run: |
-          APP=$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' -print -quit)
           DMG=$(find src-tauri/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -print -quit)
-          [ -n "$APP" ] && [ -n "$DMG" ]
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -dv --verbose=4 "$APP" 2>&1 | tee "$RUNNER_TEMP/codesign-app.txt"
-          grep -q "Authority=Siphon Test Signing" "$RUNNER_TEMP/codesign-app.txt"
+          [ -n "$DMG" ]
           hdiutil verify "$DMG"
           codesign --verify --strict --verbose=2 "$DMG"
           MNT=$(mktemp -d "$RUNNER_TEMP/dmg-mount.XXXXXX")
+          trap 'hdiutil detach "$MNT" >/dev/null || true' EXIT
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
-          APP2=$(find "$MNT" -maxdepth 1 -name '*.app' -print -quit)
-          codesign --verify --deep --strict --verbose=2 "$APP2"
-          codesign -dv --verbose=4 "$APP2" 2>&1 | grep -q "Authority=Siphon Test Signing"
-          hdiutil detach "$MNT" >/dev/null
+          APP=$(find "$MNT" -maxdepth 1 -name '*.app' -print -quit)
+          [ -n "$APP" ]
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv --verbose=4 "$APP" 2>&1 | tee "$RUNNER_TEMP/codesign-app.txt"
+          grep -q "Authority=Siphon Test Signing" "$RUNNER_TEMP/codesign-app.txt"
 
       - uses: actions/upload-artifact@v4
         with:
