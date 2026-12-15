@@ -74,7 +74,12 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain
           security find-identity -v -p codesigning build.keychain
 
+      - name: Build unsigned DMG (test)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.unsigned == true }}
+        run: npx tauri build --bundles dmg
+
       - name: Build, sign and notarize DMG
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.unsigned != true }}
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
