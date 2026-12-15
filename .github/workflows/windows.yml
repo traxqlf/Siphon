@@ -1,7 +1,15 @@
 name: Windows installer
 
+# Secrets requis pour signer les builds de tag :
+# WINDOWS_CERTIFICATE (PFX en base64), WINDOWS_CERTIFICATE_PASSWORD.
+
 on:
   workflow_dispatch:
+    inputs:
+      unsigned:
+        description: "Construire sans signature (test uniquement)"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -29,7 +37,54 @@ jobs:
 
       - run: npm ci
 
-      - run: npx tauri build --bundles msi
+      - name: Check signing secrets
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.unsigned != true }}
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $missing = @()
+          if (-not $env:WINDOWS_CERTIFICATE) { $missing += "WINDOWS_CERTIFICATE" }
+          if (-not $env:WINDOWS_CERTIFICATE_PASSWORD) { $missing += "WINDOWS_CERTIFICATE_PASSWORD" }
+          if ($missing.Count -gt 0) {
+            throw "Secrets de signature manquants : $($missing -join ', ')"
+          }
+
+      - name: Import Windows certificate
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.unsigned != true }}
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "certificate.pfx"
+          $base64 = $env:WINDOWS_CERTIFICATE -replace '-----[^-]+-----', '' -replace '\s', ''
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($base64))
+          $password = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          "WINDOWS_CERT_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+          Remove-Item $pfx
+
+      - name: Build MSI
+        shell: pwsh
+        run: |
+          if ($env:WINDOWS_CERT_THUMBPRINT) {
+            $config = @{
+              bundle = @{
+                windows = @{
+                  certificateThumbprint = $env:WINDOWS_CERT_THUMBPRINT
+                  digestAlgorithm = "sha256"
+                  timestampUrl = "http://timestamp.digicert.com"
+                }
+              }
+            } | ConvertTo-Json -Depth 6
+            $configPath = Join-Path $env:RUNNER_TEMP "windows-signing.json"
+            Set-Content -Path $configPath -Value $config -Encoding utf8
+            npx tauri build --bundles msi --config $configPath
+          } else {
+            npx tauri build --bundles msi
+          }
 
       - name: Install and check the MSI
         shell: pwsh
@@ -66,6 +121,19 @@ jobs:
           Get-Process aria2c -ErrorAction SilentlyContinue | ForEach-Object { "aria2c tourne : PID $($_.Id)" }
           Stop-Process -Id $proc.Id -Force
           Get-Process aria2c -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - name: Verify signatures
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.unsigned != true }}
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
+          $exe = Get-ChildItem "C:\Program Files\Siphon\Siphon.exe", "C:\Program Files (x86)\Siphon\Siphon.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool introuvable" }
+          & $signtool.FullName verify /pa /v $msi.FullName
+          if ($LASTEXITCODE -ne 0) { throw "signature MSI invalide" }
+          & $signtool.FullName verify /pa /v $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw "signature Siphon.exe invalide" }
 
       - uses: actions/upload-artifact@v4
         with:
