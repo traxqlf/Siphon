@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Siphon",
+  "version": "0.1.0",
+  "identifier": "com.siphon.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Siphon",
+        "width": 1000,
+        "height": 680,
+        "minWidth": 780,
+        "minHeight": 560,
+        "resizable": true,
+        "theme": "Dark",
+        "backgroundColor": "#0F1115",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 18, "y": 28 }
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "externalBin": ["binaries/aria2c"],
+    "resources": {
+      "../THIRD-PARTY.md": "THIRD-PARTY.md",
+      "../licenses/aria2-COPYING.txt": "licenses/aria2-COPYING.txt",
+      "../licenses/unrar-license.txt": "licenses/unrar-license.txt",
+      "../licenses/source/aria2-1.37.0.tar.bz2": "licenses/source/aria2-1.37.0.tar.bz2"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    }
+  }
+}
