@@ -95,8 +95,8 @@ jobs:
           $imported = Import-PfxCertificate -FilePath $pfx2 -CertStoreLocation Cert:\CurrentUser\My -Password $password
           $cer = Join-Path $env:RUNNER_TEMP "test-cert.cer"
           Export-Certificate -Cert $imported -FilePath $cer | Out-Null
-          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
-          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\CurrentUser\TrustedPublisher | Out-Null
+          & certutil.exe -addstore -f Root $cer
+          if ($LASTEXITCODE -ne 0) { throw "échec de l'ajout du certificat au magasin racine" }
           "WINDOWS_CERT_THUMBPRINT=$($imported.Thumbprint)" >> $env:GITHUB_ENV
           Write-Host "Certificat auto-signé importé : $($imported.Thumbprint)"
           Remove-Item $pfx, $pfx2, $cer
