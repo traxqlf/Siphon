@@ -50,8 +50,7 @@ jobs:
         run: |
           missing=""
           for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            eval "value=\${$name:-}"
-            [ -n "$value" ] || missing="$missing $name"
+            [ -n "$(printenv "$name" || true)" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
             echo "::error::Secrets de signature manquants :$missing"
@@ -121,8 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           DMG=$(find src-tauri/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -print -quit)
-          gh release view "$GITHUB_REF_NAME" --json tagName >/dev/null
-          if [ $? -eq 0 ]; then
+          if gh release view "$GITHUB_REF_NAME" --json tagName >/dev/null; then
             gh release upload "$GITHUB_REF_NAME" "$DMG" --clobber
           else
             echo "Pas de release pour $GITHUB_REF_NAME ; DMG disponible dans l'artefact."

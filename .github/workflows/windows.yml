@@ -128,12 +128,16 @@ jobs:
         run: |
           $msi = Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
           $exe = Get-ChildItem "C:\Program Files\Siphon\Siphon.exe", "C:\Program Files (x86)\Siphon\Siphon.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          $aria2c = Get-ChildItem (Join-Path $exe.DirectoryName "aria2c.exe"), (Join-Path $exe.DirectoryName "aria2c-x86_64-pc-windows-msvc.exe") -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $aria2c) { throw "aria2c.exe introuvable après installation" }
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $signtool) { throw "signtool introuvable" }
           & $signtool.FullName verify /pa /v $msi.FullName
           if ($LASTEXITCODE -ne 0) { throw "signature MSI invalide" }
           & $signtool.FullName verify /pa /v $exe.FullName
           if ($LASTEXITCODE -ne 0) { throw "signature Siphon.exe invalide" }
+          & $signtool.FullName verify /pa /v $aria2c.FullName
+          if ($LASTEXITCODE -ne 0) { throw "signature aria2c.exe invalide" }
 
       - uses: actions/upload-artifact@v4
         with:
