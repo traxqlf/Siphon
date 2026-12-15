@@ -7,7 +7,7 @@ Gestionnaire de téléchargements minimaliste : Tauri v2 + React 19, moteur `ari
 - **macOS (Apple Silicon)** : [Siphon_0.1.0_aarch64.dmg](https://github.com/traxqlf/Siphon/releases/download/v0.1.0/Siphon_0.1.0_aarch64.dmg)
 - **Windows 10/11 (64 bits)** : [Siphon_0.1.0_x64_en-US.msi](https://github.com/traxqlf/Siphon/releases/download/v0.1.0/Siphon_0.1.0_x64_en-US.msi)
 
-Le MSI installe Siphon dans le menu Démarrer et permet de l'épingler. L'application macOS n'est pas notariée par Apple ; l'installateur Windows n'est pas signé, donc SmartScreen peut demander une confirmation.
+Le MSI installe Siphon dans le menu Démarrer et permet de l'épingler. Les fichiers de la v0.1.0 ne sont pas signés : macOS demande une confirmation et SmartScreen peut avertir. Les prochains tags sont signés automatiquement si les secrets sont configurés (voir [`SIGNING.md`](SIGNING.md)).
 
 ## Prérequis
 
