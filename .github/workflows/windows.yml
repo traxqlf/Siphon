@@ -6,9 +6,13 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: write
+
 jobs:
   windows-msi:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -27,8 +31,58 @@ jobs:
 
       - run: npx tauri build --bundles msi
 
+      - name: Install and check the MSI
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
+          if (-not $msi) { throw "MSI introuvable" }
+          $log = Join-Path $env:RUNNER_TEMP "msi-install.log"
+          $p = Start-Process msiexec.exe -ArgumentList @("/i", "`"$($msi.FullName)`"", "/qn", "/norestart", "/l*v", "`"$log`"") -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            Get-Content $log -Tail 120
+            throw "msiexec a échoué : $($p.ExitCode)"
+          }
+
+          $exe = Get-ChildItem "C:\Program Files\Siphon\Siphon.exe", "C:\Program Files (x86)\Siphon\Siphon.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) {
+            $exe = Get-ChildItem "C:\Program Files", "C:\Program Files (x86)" -Filter "Siphon.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $exe) { throw "Siphon.exe introuvable après installation" }
+          "Siphon installé : $($exe.FullName)"
+
+          $shortcut = Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Filter "Siphon.lnk" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $shortcut) { throw "raccourci du menu Démarrer introuvable" }
+          $ws = New-Object -ComObject WScript.Shell
+          $target = $ws.CreateShortcut($shortcut.FullName).TargetPath
+          if ($target -ne $exe.FullName) { throw "le raccourci pointe vers $target au lieu de $($exe.FullName)" }
+          "Raccourci menu Démarrer : $($shortcut.FullName) -> $target"
+
+          powershell -ExecutionPolicy Bypass -File scripts/check-bundle.ps1 $exe.DirectoryName
+
+          $proc = Start-Process $exe.FullName -PassThru
+          Start-Sleep -Seconds 6
+          if ($proc.HasExited) { throw "Siphon s'est arrêté au démarrage (code $($proc.ExitCode))" }
+          "Siphon tourne : PID $($proc.Id)"
+          Get-Process aria2c -ErrorAction SilentlyContinue | ForEach-Object { "aria2c tourne : PID $($_.Id)" }
+          Stop-Process -Id $proc.Id -Force
+          Get-Process aria2c -ErrorAction SilentlyContinue | Stop-Process -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: siphon-windows-msi
           path: src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
+
+      - name: Attach MSI to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $msi = Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
+          gh release view $env:GITHUB_REF_NAME --json tagName *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME $msi.FullName --clobber
+          } else {
+            Write-Host "Pas de release pour $env:GITHUB_REF_NAME ; MSI disponible dans l'artefact."
+          }
